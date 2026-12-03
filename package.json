@@ -7,6 +7,10 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "demo": "node tools/field-service.mjs inputs.json demo",
+    "report": "node tools/field-service.mjs inputs.json report",
+    "serve": "node tools/field-service.mjs inputs.json serve",
+    "scenario": "node tools/scenario-demo.mjs"
   }
 }

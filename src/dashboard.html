@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>出口压机工况诊断与检修协调</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+    --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,.10);
+    --blue: #2a78d6; --blue-wash: rgba(42,120,214,.12);
+    --gray-wash: rgba(137,135,129,.16);
+    --violet: #6250d6; --violet-wash: rgba(98,80,214,.10);
+    --critical: #d03b3b; --warning: #fab219; --good: #0ca30c; --serious: #ec835a;
+    --critical-text: #b3261e; --warning-text: #8a5a00; --good-text: #006300;
+    --shadow: 0 1px 2px rgba(11,11,11,.05), 0 4px 16px rgba(11,11,11,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+      --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,.10);
+      --blue: #3987e5; --blue-wash: rgba(57,135,229,.18);
+      --gray-wash: rgba(137,135,129,.22);
+      --violet: #9085e9; --violet-wash: rgba(144,133,233,.16);
+      --critical: #e66767; --warning: #fab219; --good: #0ca30c; --serious: #ec835a;
+      --critical-text: #ff9d9d; --warning-text: #ffd98a; --good-text: #5fd06a;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,.10);
+    --blue: #3987e5; --blue-wash: rgba(57,135,229,.18);
+    --gray-wash: rgba(137,135,129,.22);
+    --violet: #9085e9; --violet-wash: rgba(144,133,233,.16);
+    --critical: #e66767; --warning: #fab219; --good: #0ca30c; --serious: #ec835a;
+    --critical-text: #ff9d9d; --warning-text: #ffd98a; --good-text: #5fd06a;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background: var(--page); color: var(--ink); font-size: 14px; line-height: 1.55; }
+  header.top { display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:18px 28px 12px; }
+  header.top h1 { font-size: 19px; margin:0; letter-spacing:.2px; }
+  header.top .sub { color: var(--ink-2); font-size: 12.5px; }
+  .spacer { flex:1; }
+  button, select, input { font: inherit; color: var(--ink); }
+  .btn { border:1px solid var(--border); background: var(--surface); color: var(--ink); padding:7px 14px;
+    border-radius:8px; cursor:pointer; box-shadow: var(--shadow); }
+  .btn:hover { border-color: var(--axis); }
+  .btn.primary { background: var(--blue); border-color: transparent; color:#fff; }
+  .btn.danger { background: var(--critical); border-color: transparent; color:#fff; }
+  .btn.small { padding:3px 10px; font-size:12.5px; border-radius:7px; }
+  main { padding: 4px 28px 48px; max-width: 1280px; margin: 0 auto; }
+  .tiles { display:grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin: 10px 0 18px; }
+  .tile { background: var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 16px; box-shadow: var(--shadow); }
+  .tile .num { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tile .lab { color: var(--ink-2); font-size: 12.5px; margin-top:2px; }
+  .panel { background: var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px 20px; margin: 16px 0; box-shadow: var(--shadow); }
+  .panel h2 { font-size: 15.5px; margin:0 0 12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .panel h2 .hint2 { font-weight:400; color: var(--muted); font-size:12.5px; }
+  .grid-2 { display:grid; grid-template-columns: 1.15fr .85fr; gap:16px; align-items:start; }
+  @media (max-width: 980px){ .grid-2 { grid-template-columns: 1fr; } }
+  .cards { display:grid; grid-template-columns: repeat(auto-fit,minmax(330px,1fr)); gap:14px; margin-bottom: 4px; }
+  .diag-card { border:1px solid var(--border); border-radius:12px; padding:14px 16px; background: var(--surface); }
+  .diag-head { display:flex; align-items:center; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
+  .diag-head .uid { font-size:17px; font-weight:700; }
+  .diag-head .comp { color: var(--ink-2); font-size:12.5px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px; border:1px solid var(--border); white-space:nowrap; }
+  .chip::before { content:""; width:8px; height:8px; border-radius:50%; background: currentColor; }
+  .chip.confirmed { color: var(--critical-text); background: color-mix(in srgb, var(--critical) 12%, transparent); }
+  .chip.preliminary { color: var(--warning-text); background: color-mix(in srgb, var(--warning) 16%, transparent); }
+  .chip.normal { color: var(--good-text); background: color-mix(in srgb, var(--good) 12%, transparent); }
+  .chip.unknown { color: var(--ink-2); background: var(--gray-wash); }
+  .chip.info { color: var(--blue); background: var(--blue-wash); }
+  .chip.violet { color: var(--violet); background: var(--violet-wash); }
+  .diag-card p { margin:6px 0; color: var(--ink-2); font-size:13px; }
+  .diag-card .next { border-left:3px solid var(--blue); padding:6px 10px; background: var(--blue-wash); border-radius:0 8px 8px 0; font-size:12.8px; color: var(--ink); }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:12px; color: var(--ink-2); font-weight:400; }
+  .legend .li { display:inline-flex; align-items:center; gap:6px; }
+  .sw { width:14px; height:10px; border-radius:3px; display:inline-block; border:1px solid var(--border); }
+  .sw.loaded { background: var(--blue-wash); border-color: var(--blue); }
+  .sw.unloaded { background: var(--gray-wash); }
+  .sw.stop { background: var(--violet); }
+  .sw.prop { background: transparent; border:2px dashed var(--violet); }
+  .sw.critical { background: var(--critical); }
+  .sw.warning { background: repeating-linear-gradient(45deg, var(--warning) 0 4px, color-mix(in srgb, var(--warning) 55%, #fff) 4px 8px); }
+  .sw.muted { background: var(--muted); }
+  .sw.good { background: var(--good); }
+  .timeline { margin-top:14px; overflow-x:auto; padding-bottom:6px; }
+  .axis { position:relative; height:22px; min-width:760px; margin-left:118px; }
+  .tick { position:absolute; top:2px; font-size:11px; color: var(--muted); font-variant-numeric: tabular-nums; transform: translateX(-50%); }
+  .tick::after { content:""; position:absolute; top:14px; left:50%; width:1px; height:5px; background: var(--axis); }
+  .lane { display:grid; grid-template-columns: 118px 1fr; align-items:stretch; min-width:760px; border-top:1px solid var(--grid); }
+  .lane:last-child { border-bottom:1px solid var(--grid); }
+  .lane-label { padding:10px 12px 10px 0; font-weight:700; font-size:14px; align-self:center; }
+  .lane-label small { display:block; font-weight:400; color: var(--muted); font-size:11.5px; }
+  .track { position:relative; height:118px; }
+  .gridline { position:absolute; top:0; bottom:0; width:1px; background: var(--grid); }
+  .mode-band { position:absolute; top:0; bottom:0; }
+  .mode-band.loaded { background: var(--blue-wash); }
+  .mode-band.unloaded { background: var(--gray-wash); }
+  .mode-tag { position:absolute; top:3px; left:6px; font-size:10.5px; color: var(--ink-2); white-space:nowrap; }
+  .bar { position:absolute; border-radius:4px; }
+  .stop-bar { top:12px; height:22px; background: var(--violet); color:#fff; font-size:11.5px; padding:0 8px; display:flex; align-items:center; gap:6px; overflow:hidden; white-space:nowrap; box-shadow: inset 0 -2px 0 rgba(0,0,0,.18); }
+  .prop-bar { top:12px; height:22px; background: var(--violet-wash); border:2px dashed var(--violet); color: var(--violet); font-size:11.5px; padding:0 6px; display:flex; align-items:center; white-space:nowrap; overflow:hidden; }
+  .hit { position:absolute; top:40px; height:34px; cursor:pointer; }
+  .mark { position:absolute; left:0; right:0; top:10px; height:12px; border-radius:4px; }
+  .mark.critical { background: var(--critical); }
+  .mark.good { background: var(--good); }
+  .mark.muted { background: var(--muted); }
+  .mark.blocked { background: var(--ink-2); }
+  .mark.warning { background: repeating-linear-gradient(45deg, var(--warning) 0 5px, color-mix(in srgb, var(--warning) 50%, var(--surface)) 5px 10px); border:1px solid var(--warning-text); }
+  .mark-label { position:absolute; top:26px; left:0; font-size:10.5px; color: var(--ink-2); white-space:nowrap; pointer-events:none; }
+  .hit:hover .mark { outline:2px solid var(--ink); outline-offset:1px; }
+  #tooltip { position:fixed; z-index:50; max-width:340px; background: var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:10px 12px; font-size:12.5px; box-shadow: var(--shadow); display:none; pointer-events:none; }
+  #tooltip h4 { margin:0 0 4px; font-size:13px; }
+  #tooltip .kv { color: var(--ink-2); }
+  #tooltip .kv b { color: var(--ink); font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:12.8px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--grid); vertical-align:top; }
+  th { color: var(--muted); font-weight:600; font-size:12px; white-space:nowrap; }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x:auto; }
+  .ops-cols { display:grid; grid-template-columns: repeat(3,1fr); gap:14px; }
+  @media (max-width: 980px){ .ops-cols { grid-template-columns: 1fr; } }
+  .ops-col h3 { font-size:13.5px; margin:0 0 8px; color: var(--ink); }
+  .ops-item { border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:8px; background: var(--page); }
+  .ops-item .t { font-weight:600; font-size:13px; }
+  .ops-item .d { color: var(--ink-2); font-size:12.3px; margin-top:2px; }
+  .alert { display:flex; gap:8px; align-items:flex-start; border:1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+    background: color-mix(in srgb, var(--warning) 10%, var(--surface)); border-radius:10px; padding:9px 12px; margin-bottom:8px; font-size:12.8px; }
+  .alert.crit { border-color: color-mix(in srgb, var(--critical) 45%, var(--border)); background: color-mix(in srgb, var(--critical) 8%, var(--surface)); }
+  form.act { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  form.act .full { grid-column: 1 / -1; }
+  form.act label { display:flex; flex-direction:column; gap:4px; font-size:12px; color: var(--ink-2); }
+  form.act input, form.act select { padding:7px 9px; border:1px solid var(--border); border-radius:8px; background: var(--page); }
+  form.act .row-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .form-msg { font-size:12.5px; margin-top:8px; white-space:pre-wrap; }
+  .form-msg.ok { color: var(--good-text); } .form-msg.err { color: var(--critical-text); }
+  .log-line { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; padding:6px 8px; border-bottom:1px solid var(--grid); word-break:break-all; }
+  .log-line.blocked { color: var(--critical-text); }
+  .trace-chain { margin:4px 0 0; padding-left:16px; color: var(--ink-2); font-size:12.3px; }
+  .trace-chain li { margin:2px 0; }
+  .muted-note { color: var(--muted); font-size:12px; }
+  .loading { padding:40px; text-align:center; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>出口压机 · 工况诊断与停产检修协调</h1>
+    <div class="sub">Node.js 现场服务 · 接入仓库设备消息协议（TCP/JSON 行）· 合成数据 · 只协调维护，不控制压机</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn small" id="themeBtn" type="button">明暗主题</button>
+  <button class="btn" id="refreshBtn" type="button">刷新资料</button>
+</header>
+<main>
+  <div id="loading" class="panel loading">正在通过协议读取现场数据流…</div>
+  <div id="app" style="display:none">
+    <section class="tiles" id="tiles"></section>
+    <section id="diagCards" class="cards"></section>
+
+    <section class="panel">
+      <h2>班组时间线
+        <span class="hint2">时标均已按各盒时钟误差映射到班组时刻；采样条为误差包络，跨工况包络用斜纹警示</span>
+        <span class="spacer"></span>
+        <span class="legend" id="legend"></span>
+      </h2>
+      <div class="timeline" id="timeline"></div>
+    </section>
+
+    <section class="grid-2">
+      <section class="panel">
+        <h2>运营视图 <span class="hint2">补测改变诊断后：继续的检修 / 可生产的班 / 未兑现预留</span></h2>
+        <div id="alerts"></div>
+        <div class="ops-cols" id="opsCols"></div>
+      </section>
+
+      <section class="panel">
+        <h2>值班员协调操作 <span class="hint2">每条都以真实 op=submit 指令发出，receipt 仅代表抵达终端</span></h2>
+        <form class="act" id="actForm">
+          <div class="full"><strong>① 按工况复测</strong></div>
+          <label>设备<select name="retestUnit" id="retestUnit"></select></label>
+          <label>目标工况<select name="retestMode"><option value="loaded">带载 loaded</option><option value="unloaded">空转 unloaded</option></select></label>
+          <label>频带分量<select name="retestBand"><option value="bearing">bearing 轴承</option><option value="fixture">fixture 夹具</option></select></label>
+          <label>转速下限<input name="rpmMin" type="number" value="650" /></label>
+          <label>转速上限<input name="rpmMax" type="number" value="950" /></label>
+          <div class="full row-actions">
+            <button class="btn primary" type="button" data-action="retest">下发复测指令</button>
+            <span class="muted-note">默认取引擎给出的必需工况单元</span>
+          </div>
+
+          <div class="full" style="margin-top:6px"><strong>② 预订备件（新预留）</strong></div>
+          <label>设备<select name="rsvUnit" id="rsvUnit"></select></label>
+          <label>部件<input name="rsvComponent" value="BX" /></label>
+          <label>窗口起<input name="rsvStart" type="number" value="48" /></label>
+          <label>窗口止<input name="rsvEnd" type="number" value="60" /></label>
+          <label>关联需求<input name="rsvFulfills" placeholder="如 ask2（可空）" /></label>
+          <div class="full row-actions">
+            <button class="btn primary" type="button" data-action="reserve">提交备件预订</button>
+          </div>
+
+          <div class="full" style="margin-top:6px"><strong>③ 停机窗口改期 / 释放</strong></div>
+          <label>窗口<select name="stopId" id="stopId"></select></label>
+          <label>目标班次<select name="stopShift"><option value="shift-a">shift-a</option><option value="shift-b">shift-b</option></select></label>
+          <label>新窗口起<input name="stopToStart" type="number" value="48" /></label>
+          <label>新窗口止<input name="stopToEnd" type="number" value="60" /></label>
+          <div class="full row-actions">
+            <button class="btn primary" type="button" data-action="stop">提交改期申请</button>
+          </div>
+
+          <div class="full" style="margin-top:6px"><strong>④ 办理实际停机检修（来件已领）</strong></div>
+          <label>设备<select name="repairUnit" id="repairUnit"></select></label>
+          <label>窗口<select name="repairStop" id="repairStop"></select></label>
+          <label>备件<select name="repairPart" id="repairPart"></select></label>
+          <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="ackProvisional" /> 已知悉诊断仅为初步结论仍继续</label>
+          <div class="full row-actions">
+            <button class="btn" type="button" data-action="repair">登记检修</button>
+          </div>
+
+          <div class="full" style="margin-top:6px"><strong>⑤ 备件调拨校验（硬约束）</strong></div>
+          <label>备件 id<input name="reallocPart" value="part1" /></label>
+          <label>调入设备<select name="reallocTo" id="reallocTo"></select></label>
+          <div class="full row-actions">
+            <button class="btn danger" type="button" data-action="reallocate">尝试调拨</button>
+            <span class="muted-note">已被 taken 领取的备件会在发送前被拒绝</span>
+          </div>
+          <div class="full form-msg" id="formMsg"></div>
+        </form>
+      </section>
+    </section>
+
+    <section class="panel">
+      <h2>诊断证据与工况归属 <span class="hint2">限值仅适用于已确定带载且转速相容的样本</span></h2>
+      <div class="table-wrap"><table id="evidenceTable"></table></div>
+    </section>
+
+    <section class="panel">
+      <h2>备件台账与来件追溯 <span class="hint2">检修人员收到的来件可回溯原设备与确认班次</span></h2>
+      <div class="table-wrap"><table id="storeTable"></table></div>
+      <div id="traceBox"></div>
+    </section>
+
+    <section class="panel">
+      <h2>指令台账与拦截记录</h2>
+      <div class="table-wrap"><table id="logTable"></table></div>
+      <h3 style="font-size:13.5px;margin:14px 0 6px">被约束拦截（未发指令）</h3>
+      <div id="blockedBox"></div>
+    </section>
+  </div>
+</main>
+<footer>
+  数据与标识均为合成；站点协议由仓库 tools/station.mjs 提供（TCP 逐行 JSON，游标为数组位置）。
+  复测回执与库房领取以协议流中的对应来件为准。
+</footer>
+<div id="tooltip"></div>
+
+<script>
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtSpan = sp => Array.isArray(sp) ? '[' + sp.join(', ') + ')' : '—';
+let PAYLOAD = null;
+
+function themeInit() {
+  const saved = (() => { try { return localStorage.getItem('press-theme'); } catch { return null; } })();
+  if (saved) document.documentElement.dataset.theme = saved;
+  $('#themeBtn').addEventListener('click', () => {
+    const cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = cur;
+    try { localStorage.setItem('press-theme', cur); } catch {}
+  });
+}
+
+async function fetchState() {
+  const r = await fetch('/api/state', { cache: 'no-store' });
+  const j = await r.json();
+  if (!r.ok || j.ok === false) throw new Error(j.message || ('HTTP ' + r.status));
+  return j;
+}
+
+function levelChip(level) {
+  const map = { confirmed: ['confirmed', '故障已确认'], preliminary: ['preliminary', '初步结论'], normal: ['normal', '合格'], unknown: ['unknown', '证据不足'] };
+  const [cls, text] = map[level] ?? ['unknown', level];
+  return '<span class="chip ' + cls + '">' + esc(text) + '</span>';
+}
+
+function renderTiles(p) {
+  const s = p.snapshot;
+  const confirmed = s.diagnoses.filter(d => d.level === 'confirmed').length;
+  const preliminary = s.diagnoses.filter(d => d.level === 'preliminary').length;
+  const unfulfilled = s.operations.unfulfilled.length;
+  const continuing = s.operations.continuingRepairs.length;
+  const tiles = [
+    [s.counts.assets, '在管压机'], [confirmed, '故障已确认'], [preliminary, '初步/见证有限结论'],
+    [continuing, '继续中的检修'], [unfulfilled, '未兑现预留/需求'], [p.actions.length, '已发协议指令'],
+  ];
+  $('#tiles').innerHTML = tiles.map(([n, l]) => '<div class="tile"><div class="num">' + n + '</div><div class="lab">' + l + '</div></div>').join('');
+}
+
+function renderLegend() {
+  const items = [
+    ['loaded', '带载时段'], ['unloaded', '空转时段'], ['stop', '已确认停机窗口'], ['prop', '改期申请(待回执)'],
+    ['critical', '超限确认'], ['warning', '跨工况线索'], ['good', '相容合格'], ['muted', '不予归属'],
+  ];
+  $('#legend').innerHTML = items.map(([c, t]) => '<span class="li"><span class="sw ' + c + '"></span>' + t + '</span>').join('');
+}
+
+function renderTimeline(p) {
+  const tl = p.snapshot.timeline;
+  const span = tl.max - tl.min;
+  const x = v => ((v - tl.min) / span) * 100;
+  const step = tl.max <= 60 ? 6 : 10;
+  let ticks = '';
+  for (let v = 0; v <= tl.max; v += step) ticks += '<span class="tick" style="left:' + x(v) + '%">' + v + '</span>';
+  let html = '<div class="axis">' + ticks + '</div>';
+  for (const d of p.snapshot.diagnoses) {
+    const unit = d.unit;
+    const modes = tl.modeRows.filter(m => m.unit === unit);
+    const stops = tl.stops.filter(s => s.unit === unit);
+    const marks = tl.packetMarks.filter(m => m.unit === unit);
+    const props = tl.proposals.filter(pr => pr.unit === unit);
+    const bands = modes.map(m => {
+      const w = x(m.end) - x(m.start);
+      const tag = w > 9 ? '<span class="mode-tag">' + (m.shift === 'loaded' ? '带载' : '空转') + ' ' + m.start + '–' + m.end + '</span>' : '';
+      return '<div class="mode-band ' + m.shift + '" style="left:' + x(m.start) + '%;width:' + w + '%" data-tip="mode:' + unit + ':' + m.start + ':' + m.end + '">' + tag + '</div>';
+    }).join('');
+    const stopBars = stops.map(s => {
+      const w = x(s.end) - x(s.start);
+      const label = w > 12 ? esc(s.id + ' ' + s.start + '–' + s.end + ' · ' + s.confirmedBy) : '';
+      return '<div class="bar stop-bar" style="left:' + x(s.start) + '%;width:' + w + '%" data-tip="stop:' + s.id + '">' + label + '</div>';
+    }).join('');
+    const propBars = props.map(pr => {
+      if (!pr.to) return '';
+      const w = x(pr.to[1]) - x(pr.to[0]);
+      const label = w > 14 ? esc('改期 ' + pr.to[0] + '–' + pr.to[1] + ' 待回执') : '';
+      return '<div class="bar prop-bar" style="left:' + x(pr.to[0]) + '%;width:' + w + '%" data-tip="proposal:' + pr.actionId + '">' + label + '</div>';
+    }).join('');
+    const markHits = marks.map(m => {
+      const w = Math.max(1.2, x(m.hi) - x(m.lo));
+      const label = '<span class="mark-label">' + esc(m.id + '·' + m.statusLabel) + '</span>';
+      return '<div class="hit" style="left:' + x(m.lo) + '%;width:' + w + '%" data-tip="packet:' + m.id + '">' +
+        '<div class="mark ' + m.status + '"></div>' + label + '</div>';
+    }).join('');
+    const gridlines = Array.from({ length: Math.floor(tl.max / step) + 1 }, (_, i) => '<div class="gridline" style="left:' + x(i * step) + '%"></div>').join('');
+    html += '<div class="lane"><div class="lane-label">' + esc(unit) + '<small>' + esc(d.component) + ' · ' + esc(d.boxGeneration ?? '') + '盒</small></div>' +
+      '<div class="track">' + gridlines + bands + stopBars + propBars + markHits + '</div></div>';
+  }
+  $('#timeline').innerHTML = html;
+}
+
+function renderCards(p) {
+  $('#diagCards').innerHTML = p.snapshot.diagnoses.map(d => `
+    <div class="diag-card">
+      <div class="diag-head"><span class="uid">${esc(d.unit)}</span><span class="comp">部件 ${esc(d.component)} · ${esc(d.boxGeneration)} 采集盒</span>${levelChip(d.level)}</div>
+      <p>${esc(d.statement)}</p>
+      <div class="next">下次复测：${esc(d.guidance.nextInstruction)}</div>
+    </div>`).join('');
+}
+
+function renderOps(p) {
+  const ops = p.snapshot.operations;
+  $('#alerts').innerHTML = ops.alerts.map(a =>
+    '<div class="alert ' + (a.code === 'CONFIRMED_BUT_NO_PART' || a.code === 'TRACE_GAP' ? 'crit' : '') + '"><span>⚠</span><div><b>[' + esc(a.code) + (a.unit ? ' / ' + esc(a.unit) : '') + ']</b> ' + esc(a.message) + '</div></div>').join('')
+    || '<div class="muted-note">无约束告警。</div>';
+  const cont = ops.continuingRepairs.map(r => `
+    <div class="ops-item">
+      <div class="t">${esc(r.unit)} · ${esc(r.component)} <span class="chip ${r.diagnosisLevel === 'confirmed' ? 'confirmed' : 'preliminary'}">${esc(r.diagnosisLabel)}</span></div>
+      <div class="d">继续检修：${r.stop ? esc(r.stop.id + ' ' + fmtSpan(r.stop.span) + ' · ' + r.shift) : '无匹配窗口'}<br/>备件 ${esc(r.partId)}（来件 ${esc(r.takenId)}，t=${r.at}）</div>
+      <div class="d">${esc(r.policy)}</div>
+    </div>`).join('') || '<div class="muted-note">无进行中的检修。</div>';
+  const shifts = ops.shiftView.map(s => `
+    <div class="ops-item">
+      <div class="t">${esc(s.shift)} 班次</div>
+      <div class="d">${s.stops.map(st => esc(st.stopId + '@' + st.unit + ' ' + fmtSpan(st.span) + (st.latestProposal ? ' → 申请' + fmtSpan(st.latestProposal.to) : ''))).join('<br/>') || '无窗口'}</div>
+      <div class="d">${esc(s.productionOutlook)}</div>
+    </div>`).join('');
+  const un = ops.unfulfilled.map(u => `
+    <div class="ops-item">
+      <div class="t">${esc(u.id)} <span class="chip info">${esc(u.kind)}</span> <span class="chip ${u.status.includes('awaiting') ? 'violet' : 'preliminary'}">${esc(u.status)}</span></div>
+      <div class="d">${esc(u.component)} → ${esc(u.unit)}${u.window ? ' · ' + fmtSpan(u.window) : ''}${u.fulfills ? ' · 兑现需求 ' + esc(u.fulfills) : ''}</div>
+      <div class="d">${esc(u.note)}</div>
+    </div>`).join('') || '<div class="muted-note">无未兑现项。</div>';
+  $('#opsCols').innerHTML =
+    '<div><h3>① 将继续的检修</h3>' + cont + '</div>' +
+    '<div><h3>② 哪个班仍可生产</h3>' + shifts + '</div>' +
+    '<div><h3>③ 未兑现的预留在哪里</h3>' + un + '</div>';
+}
+
+function renderEvidence(p) {
+  const rows = p.snapshot.assessments.map(a => {
+    const env = a.envelope.mapped ? '[' + a.envelope.lo + ', ' + a.envelope.hi + ']' : '未映射';
+    const mode = a.classification.status === 'confirmed' ? ('确定·' + (a.classification.mode === 'loaded' ? '带载' : '空转'))
+      : a.classification.status === 'ambiguous' ? '跨工况未知' : '无法判定';
+    const verdict = a.verdict === 'confirmed-over-limit' ? '<span class="chip confirmed">超限确认</span>'
+      : a.verdict === 'compatible-within-limit' ? '<span class="chip normal">相容合格</span>'
+      : a.highClue ? '<span class="chip preliminary">高值线索</span>' : '<span class="chip unknown">不可归属/不足</span>';
+    return '<tr><td>' + esc(a.packetId) + '<br><span class="muted-note">' + esc(a.device) + ' / boot ' + esc(a.boot) + '</span></td>' +
+      '<td>' + esc(a.unit) + '</td><td>' + esc(a.band) + '</td>' +
+      '<td class="num">' + a.peak + '</td><td class="num">' + (a.rpm ?? '—') + '</td>' +
+      '<td class="num">' + esc(env) + '</td><td>' + esc(mode) + '</td><td>' + verdict + '</td>' +
+      '<td>' + esc(a.reasons.map(r => r.label).join('；') || '—') + '</td></tr>';
+  }).join('');
+  $('#evidenceTable').innerHTML = '<thead><tr><th>采样</th><th>压机</th><th>频带</th><th class="num">峰值</th><th class="num">转速</th><th class="num">班组时标包络</th><th>工况</th><th>判定</th><th>原因</th></tr></thead><tbody>' + rows + '</tbody>';
+}
+
+function renderStores(p) {
+  const rows = p.snapshot.ledger.records.map(r => {
+    const state = p.snapshot.ledger.reserves.find(x => x.id === r.id);
+    const status = r.kind === 'taken' ? '<span class="chip confirmed">实物已领</span>'
+      : r.kind === 'reserve' ? '<span class="chip ' + (state?.status === 'taken' ? 'confirmed' : 'info') + '">' + esc(state?.status ?? 'reserve') + '</span>'
+      : '<span class="chip preliminary">需求 request</span>';
+    const win = r.window ? fmtSpan(r.window) : (r.at != null ? 'at=' + r.at + '（part=' + esc(r.part ?? '') + '）' : '—');
+    return '<tr><td>' + esc(r.id) + '</td><td>' + esc(r.kind) + '</td><td>' + esc(r.component) + '</td><td>' + esc(r.unit) + '</td><td class="num">' + esc(win) + '</td><td>' + status + '</td></tr>';
+  }).join('');
+  $('#storeTable').innerHTML = '<thead><tr><th>台账 id</th><th>类型</th><th>部件</th><th>设备</th><th>窗口/时刻</th><th>状态</th></tr></thead><tbody>' + rows + '</tbody>';
+  $('#traceBox').innerHTML = p.snapshot.ledger.traces.map(t => `
+    <div class="ops-item" style="margin-top:10px">
+      <div class="t">来件 ${esc(t.takenId)} → 班次 ${esc(t.shift ?? '未知')} ${t.traceable ? '<span class="chip normal">追溯完整</span>' : '<span class="chip confirmed">追溯缺口</span>'}</div>
+      <ul class="trace-chain">${t.chain.map(c => '<li>[' + esc(c.level) + '] ' + esc(c.id ?? '-') + '：' + esc(c.detail) + '</li>').join('')}</ul>
+      ${t.warnings.length ? '<div class="form-msg err">' + esc(t.warnings.join('；')) + '</div>' : ''}
+    </div>`).join('');
+}
+
+function renderLogs(p) {
+  const rows = p.actions.map(a => '<tr><td>' + esc(a.id) + '</td><td>' + esc(a.kind) + '</td><td>' + esc(a.at) + '</td><td><span class="chip normal">receipt ' + esc(a.receipt?.id ?? a.id) + '</span></td></tr>').join('');
+  $('#logTable').innerHTML = '<thead><tr><th>指令 id</th><th>kind</th><th>时间</th><th>终端回执</th></tr></thead><tbody>' + (rows || '<tr><td colspan="4" class="muted-note">尚未下发指令；使用右侧表单或 npm run demo。</td></tr>') + '</tbody>';
+  $('#blockedBox').innerHTML = (p.blocked || []).map(b => '<div class="log-line blocked">✗ [' + esc(b.code) + '] ' + esc(b.kind) + ' ' + esc(JSON.stringify(b.payload)) + ' — ' + esc(b.message) + '</div>').join('') || '<div class="muted-note">暂无被拦截动作。</div>';
+}
+
+function populateForms(p) {
+  const units = p.snapshot.diagnoses.map(d => d.unit);
+  const fill = (id, vals, selected) => {
+    const el = $('#' + id);
+    if (!el) return;
+    const cur = el.value;
+    el.innerHTML = vals.map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join('');
+    if (vals.includes(cur)) el.value = cur;
+    else if (selected && vals.includes(selected)) el.value = selected;
+  };
+  fill('retestUnit', units, 'P1');
+  fill('rsvUnit', units, 'P2');
+  fill('repairUnit', units, 'P1');
+  fill('reallocTo', units.filter(u => u !== 'P1'), 'P2');
+  fill('stopId', p.snapshot.timeline.stops.map(s => s.id), 'slot-B');
+  const rs = $('#repairStop');
+  rs.innerHTML = p.snapshot.timeline.stops.map(s => '<option value="' + esc(s.id) + '" data-unit="' + esc(s.unit) + '">' + esc(s.id) + ' @' + esc(s.unit) + '</option>').join('');
+  fill('repairPart', p.snapshot.ledger.records.filter(r => r.kind === 'reserve' || r.kind === 'taken').map(r => r.id), 'part1');
+}
+
+function renderTooltipDelegation() {
+  const tip = $('#tooltip');
+  document.addEventListener('mousemove', e => {
+    const el = e.target.closest('[data-tip]');
+    if (!el) { tip.style.display = 'none'; return; }
+    const parts = el.dataset.tip.split(':');
+    const kind = parts[0];
+    const id = parts.slice(1).join(':');
+    const html = tipHtml(kind, id);
+    if (!html) { tip.style.display = 'none'; return; }
+    tip.innerHTML = html;
+    tip.style.display = 'block';
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = e.clientX + 14, y = e.clientY + 14;
+    if (x + w > innerWidth - 8) x = e.clientX - w - 10;
+    if (y + h > innerHeight - 8) y = e.clientY - h - 10;
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  });
+}
+
+function tipHtml(kind, id) {
+  const p = PAYLOAD;
+  if (!p) return '';
+  if (kind === 'packet') {
+    const m = p.snapshot.timeline.packetMarks.find(x => x.id === id);
+    if (!m) return '';
+    return '<h4>' + esc(m.id) + ' · ' + esc(m.unit) + ' · ' + esc(m.band) + '</h4>' +
+      '<div class="kv">判定：<b>' + esc(m.statusLabel) + '</b>（' + esc(m.modeStatus) + (m.mode ? '/' + (m.mode === 'loaded' ? '带载' : '空转') : '') + '）</div>' +
+      '<div class="kv">峰值 <b>' + m.peak + '</b>' + (m.rpm != null ? ' · 转速 <b>' + m.rpm + '</b>' : ' · 旧盒无转速') + '</div>' +
+      '<div class="kv">时标包络 <b>[' + m.lo + ', ' + m.hi + ']</b></div>' +
+      '<div class="kv">' + esc(m.summary) + '</div>';
+  }
+  if (kind === 'stop') {
+    const s = p.snapshot.timeline.stops.find(x => x.id === id);
+    if (!s) return '';
+    return '<h4>' + esc(s.id) + ' · ' + esc(s.unit) + '</h4><div class="kv">可停窗口 <b>[' + s.start + ', ' + s.end + ')</b><br/>确认班次 <b>' + esc(s.confirmedBy) + '</b></div>';
+  }
+  if (kind === 'proposal') {
+    const pr = p.snapshot.timeline.proposals.find(x => x.actionId === id);
+    if (!pr) return '';
+    return '<h4>改期申请 ' + esc(pr.stopId) + '</h4><div class="kv">' + esc(pr.unit) + '：[' + (pr.from ? pr.from.join(', ') : '') + '] → <b>[' + (pr.to ? pr.to.join(', ') : '') + ']</b><br/>状态：' + esc(pr.status) + '（receipt 仅抵达终端，待回执来件）</div>';
+  }
+  if (kind === 'mode') {
+    const [, unit, st, en] = id.split(':');
+    const row = p.snapshot.timeline.modeRows.find(m => m.unit === unit && m.start === Number(st) && m.end === Number(en));
+    if (!row) return '';
+    return '<h4>' + esc(unit) + ' · ' + (row.shift === 'loaded' ? '带载' : '空转') + '</h4><div class="kv">工况时段 <b>[' + row.start + ', ' + row.end + ')</b>（左闭右开）</div>';
+  }
+  return '';
+}
+
+async function refresh() {
+  const p = await fetchState();
+  PAYLOAD = p;
+  $('#loading').style.display = 'none';
+  $('#app').style.display = 'block';
+  renderTiles(p);
+  renderCards(p);
+  renderTimeline(p);
+  renderOps(p);
+  renderEvidence(p);
+  renderStores(p);
+  renderLogs(p);
+  populateForms(p);
+}
+
+async function postAction(body) {
+  const msg = $('#formMsg');
+  msg.className = 'form-msg';
+  msg.textContent = '指令发送中…';
+  try {
+    const r = await fetch('/api/actions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok || j.ok === false) {
+      msg.className = 'form-msg err';
+      msg.textContent = '已拦截/失败 [' + (j.code || r.status) + '] ' + (j.message || '');
+    } else {
+      msg.className = 'form-msg ok';
+      msg.textContent = '指令已提交并收到终端 receipt：' + (j.result?.action?.id ?? j.result?.reservationId ?? 'ok') + '；业务结果以协议来件为准。';
+    }
+  } catch (e) {
+    msg.className = 'form-msg err';
+    msg.textContent = '请求失败：' + e.message;
+  }
+  await refresh();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  themeInit();
+  renderLegend();
+  renderTooltipDelegation();
+  $('#repairStop').addEventListener('change', () => {
+    const opt = $('#repairStop').selectedOptions[0];
+    if (opt?.dataset?.unit) $('#repairUnit').value = opt.dataset.unit;
+  });
+  $('#refreshBtn').addEventListener('click', () => refresh().catch(e => { $('#loading').textContent = '刷新失败：' + e.message; }));
+  document.querySelectorAll('button[data-action]').forEach(btn => btn.addEventListener('click', () => {
+    const f = $('#actForm');
+    const val = name => {
+      const el = f.elements[name];
+      return el && el.type === 'checkbox' ? el.checked : (el?.value ?? '');
+    };
+    const action = btn.dataset.action;
+    if (action === 'retest') {
+      return postAction({ action, unit: val('retestUnit'), mode: val('retestMode'), band: val('retestBand'), rpmRange: [Number(val('rpmMin')), Number(val('rpmMax'))] });
+    }
+    if (action === 'reserve') {
+      return postAction({ action, component: val('rsvComponent'), unit: val('rsvUnit'), window: [Number(val('rsvStart')), Number(val('rsvEnd'))], fulfills: val('rsvFulfills') || null });
+    }
+    if (action === 'stop') {
+      const stop = PAYLOAD.snapshot.timeline.stops.find(s => s.id === val('stopId'));
+      return postAction({ action, stopId: val('stopId'), unit: stop?.unit ?? '', to: [Number(val('stopToStart')), Number(val('stopToEnd'))], confirmedBy: val('stopShift') });
+    }
+    if (action === 'repair') {
+      return postAction({ action, unit: val('repairUnit'), stopId: val('repairStop'), partId: val('repairPart'), acknowledgeProvisional: val('ackProvisional') === true || val('ackProvisional') === 'true' });
+    }
+    if (action === 'reallocate') {
+      return postAction({ action, partId: val('reallocPart'), toUnit: val('reallocTo') });
+    }
+  }));
+  refresh().catch(e => { $('#loading').textContent = '读取现场资料失败：' + e.message + '（请确认服务已连接站点）'; });
+});
+</script>
+</body>
+</html>
