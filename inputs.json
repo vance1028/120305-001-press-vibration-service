@@ -1,0 +1,172 @@
+{
+  "assets": [
+    {
+      "id": "P1",
+      "component": "BX",
+      "unit": "old"
+    },
+    {
+      "id": "P2",
+      "component": "BX",
+      "unit": "new"
+    }
+  ],
+  "packets": [
+    {
+      "id": "p0",
+      "device": "o1",
+      "boot": "w1",
+      "local": [
+        18,
+        20
+      ],
+      "unit": "P1",
+      "band": "bearing",
+      "peak": 10
+    },
+    {
+      "id": "p1",
+      "device": "n1",
+      "boot": "n",
+      "local": [
+        14,
+        17
+      ],
+      "unit": "P2",
+      "band": "bearing",
+      "peak": 12,
+      "rpm": 800
+    },
+    {
+      "id": "p2",
+      "device": "n2",
+      "boot": "j",
+      "local": [
+        32,
+        35
+      ],
+      "unit": "P1",
+      "band": "fixture",
+      "peak": 9,
+      "rpm": 400
+    }
+  ],
+  "clocks": [
+    {
+      "device": "o1",
+      "delta": [
+        -2,
+        3
+      ]
+    },
+    {
+      "device": "n1",
+      "delta": [
+        0,
+        1
+      ]
+    },
+    {
+      "device": "n2",
+      "delta": [
+        0,
+        1
+      ]
+    }
+  ],
+  "mode": [
+    {
+      "unit": "P1",
+      "shift": "unloaded",
+      "time": [
+        0,
+        20
+      ]
+    },
+    {
+      "unit": "P1",
+      "shift": "loaded",
+      "time": [
+        20,
+        42
+      ]
+    },
+    {
+      "unit": "P2",
+      "shift": "loaded",
+      "time": [
+        4,
+        28
+      ]
+    }
+  ],
+  "signals": [
+    {
+      "component": "BX",
+      "band": "bearing",
+      "mode": "loaded",
+      "minRpm": 650,
+      "maxRpm": 950,
+      "peakLimit": 9
+    }
+  ],
+  "stores": [
+    {
+      "id": "part1",
+      "component": "BX",
+      "kind": "reserve",
+      "unit": "P1",
+      "window": [
+        36,
+        48
+      ]
+    },
+    {
+      "id": "ask2",
+      "component": "BX",
+      "kind": "request",
+      "unit": "P2",
+      "window": [
+        21,
+        30
+      ]
+    },
+    {
+      "id": "tk-A",
+      "component": "BX",
+      "kind": "taken",
+      "unit": "P1",
+      "at": 39,
+      "part": "part1"
+    }
+  ],
+  "visits": [
+    {
+      "id": "v1",
+      "unit": "P2",
+      "kind": "retest",
+      "mode": "loaded",
+      "tech": "onsite"
+    }
+  ],
+  "stops": [
+    {
+      "unit": "P1",
+      "id": "slot-A",
+      "span": [
+        36,
+        48
+      ],
+      "confirmedBy": "shift-a"
+    },
+    {
+      "unit": "P2",
+      "id": "slot-B",
+      "span": [
+        21,
+        30
+      ],
+      "confirmedBy": "shift-b"
+    }
+  ]
+}
